@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TypeTest — Typing Speed Test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+<style>
+  :root {
+    --bg:      #080c08;
+    --surface: #0d120d;
+    --surface2:#111811;
+    --border:  #1a261a;
+    --border2: #243624;
+    --green:   #00ff41;
+    --green2:  #00c832;
+    --green3:  #39ff14;
+    --dim:     #0d4a0d;
+    --text:    #d0e8d0;
+    --muted:   #3a5a3a;
+    --mid:     #6a8f6a;
+    --correct: #00ff41;
+    --wrong:   #ff3c3c;
+    --cursor:  #00ff41;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body {
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Fira Code', monospace;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    /* scanline effect */
+    background-image:repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,65,.012) 2px,
+      rgba(0,255,65,.012) 4px
+    );
+  }
+
+  /* GLOW UTILS */
+  .glow { text-shadow:0 0 8px var(--green), 0 0 20px var(--green); }
+  .glow-sm { text-shadow:0 0 4px var(--green); }
+
+  /* HEADER */
+  header {
+    padding:24px 52px;
+    display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid var(--border);
+  }
+  .logo {
+    font-family:'Fira Code', monospace;
+    font-size:1.3rem; font-weight:600;
+    color:var(--green); text-decoration:none;
+    text-shadow:0 0 10px var(--green);
+    letter-spacing:.05em;
+  }
+  .logo span { color:var(--text); font-weight:300; }
+  .header-right {
+    display:flex; align-items:center; gap:24px;
+  }
+  .terminal-tag {
+    font-size:.65rem; letter-spacing:.18em; text-transform:uppercase;
+    color:var(--muted); border:1px solid var(--border);
+    padding:5px 12px; display:flex; align-items:center; gap:7px;
+  }
+  .terminal-tag::before {
+    content:''; width:6px; height:6px; border-radius:50%;
+    background:var(--green);
+    box-shadow:0 0 6px var(--green);
+    animation:blink 1.4s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1}50%{opacity:.2} }
+
+  /* MAIN */
+  main {
+    flex:1; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    padding:48px 52px; gap:40px;
+  }
+
+  /* TOP STATS */
+  .stats-row {
+    display:flex; gap:48px; align-items:center;
+  }
+  .stat-box {
+    text-align:center; min-width:100px;
+  }
+  .stat-val {
+    font-size:3rem; font-weight:600;
+    color:var(--green); line-height:1;
+    text-shadow:0 0 12px var(--green), 0 0 30px rgba(0,255,65,.3);
+    transition:all .2s;
+  }
+  .stat-val.zero { color:var(--muted); text-shadow:none; }
+  .stat-label {
+    font-size:.62rem; letter-spacing:.2em; text-transform:uppercase;
+    color:var(--muted); margin-top:6px;
+  }
+  .stat-divider {
+    width:1px; height:60px; background:var(--border);
+  }
+
+  /* TIMER RING */
+  .timer-wrap {
+    position:relative; display:flex;
+    align-items:center; justify-content:center;
+  }
+  .timer-svg { transform:rotate(-90deg); }
+  .timer-track { fill:none; stroke:var(--border); stroke-width:3; }
+  .timer-progress {
+    fill:none; stroke:var(--green); stroke-width:3;
+    stroke-linecap:round;
+    stroke-dasharray:251.2;
+    stroke-dashoffset:0;
+    transition:stroke-dashoffset .9s linear, stroke .3s;
+    filter:drop-shadow(0 0 4px var(--green));
+  }
+  .timer-val {
+    position:absolute;
+    font-size:1.6rem; font-weight:600;
+    color:var(--green);
+    text-shadow:0 0 8px var(--green);
+  }
+
+  /* WORD DISPLAY */
+  .word-area {
+    width:100%; max-width:860px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    padding:32px 36px;
+    position:relative;
+    overflow:hidden;
+  }
+  .word-area::before {
+    content:'> TYPE THE TEXT BELOW';
+    position:absolute; top:10px; left:16px;
+    font-size:.58rem; letter-spacing:.18em;
+    color:var(--muted); opacity:.6;
+  }
+  .words {
+    font-size:1.25rem; line-height:2.2;
+    font-weight:400; letter-spacing:.04em;
+    color:var(--muted);
+    user-select:none;
+    transition:filter .3s;
+  }
+  .words.blurred { filter:blur(3px); }
+  .word { display:inline-block; margin-right:.55em; position:relative; }
+  .char { position:relative; }
+  .char.correct { color:var(--correct); }
+  .char.correct.glow-char { text-shadow:0 0 6px var(--correct); }
+  .char.wrong { color:var(--wrong); text-decoration:underline; text-underline-offset:3px; }
+  .char.current::after {
+    content:'';
+    position:absolute; left:0; top:2px; bottom:2px; width:2px;
+    background:var(--cursor);
+    box-shadow:0 0 6px var(--cursor);
+    animation:cur-blink .6s ease-in-out infinite;
+  }
+  @keyframes cur-blink { 0%,100%{opacity:1}50%{opacity:0} }
+
+  /* INPUT */
+  .input-wrap {
+    width:100%; max-width:860px; position:relative;
+  }
+  .type-input {
+    width:100%; background:var(--surface2);
+    border:1px solid var(--border2); outline:none;
+    color:var(--text); font-family:'Fira Code', monospace;
+    font-size:1rem; padding:16px 20px 16px 48px;
+    transition:border-color .2s;
+    caret-color:var(--green);
+  }
+  .type-input:focus { border-color:var(--green); box-shadow:0 0 0 1px var(--dim); }
+  .type-input:disabled { opacity:.4; cursor:not-allowed; }
+  .input-icon {
+    position:absolute; left:16px; top:50%; transform:translateY(-50%);
+    color:var(--muted); font-size:1rem;
+  }
+  .type-input:focus ~ .input-icon,
+  .input-wrap:focus-within .input-icon { color:var(--green); }
+
+  /* MODE SELECT */
+  .mode-row {
+    display:flex; gap:8px; align-items:center;
+  }
+  .mode-label {
+    font-size:.65rem; letter-spacing:.16em; text-transform:uppercase;
+    color:var(--muted); margin-right:8px;
+  }
+  .mode-btn {
+    background:transparent; border:1px solid var(--border);
+    color:var(--muted); padding:7px 16px;
+    font-family:'Fira Code', monospace; font-size:.72rem;
+    letter-spacing:.08em; cursor:pointer; transition:all .2s;
+  }
+  .mode-btn:hover { border-color:var(--border2); color:var(--text); }
+  .mode-btn.active {
+    border-color:var(--green); color:var(--green);
+    background:rgba(0,255,65,.06);
+    text-shadow:0 0 6px var(--green);
+  }
+
+  /* RESULT SCREEN */
+  #result {
+    display:none; flex-direction:column; align-items:center;
+    gap:32px; width:100%; max-width:860px;
+  }
+  #result.show { display:flex; }
+  .result-title {
+    font-size:.7rem; letter-spacing:.24em; text-transform:uppercase;
+    color:var(--muted);
+  }
+  .result-wpm {
+    font-size:7rem; font-weight:600; line-height:1;
+    color:var(--green);
+    text-shadow:0 0 20px var(--green), 0 0 60px rgba(0,255,65,.3);
+  }
+  .result-sub { font-size:.8rem; color:var(--muted); letter-spacing:.08em; }
+  .result-grid {
+    display:flex; gap:48px;
+  }
+  .result-stat { text-align:center; }
+  .result-stat-val {
+    font-size:2rem; font-weight:500; color:var(--text);
+    text-shadow:0 0 6px rgba(255,255,255,.1);
+  }
+  .result-stat-label {
+    font-size:.62rem; letter-spacing:.16em; text-transform:uppercase;
+    color:var(--muted); margin-top:4px;
+  }
+  .result-divider { width:1px; background:var(--border); }
+  .btn-restart {
+    display:inline-flex; align-items:center; gap:10px;
+    background:transparent; border:1px solid var(--green);
+    color:var(--green); padding:14px 32px;
+    font-family:'Fira Code', monospace; font-size:.85rem;
+    letter-spacing:.1em; text-transform:uppercase; cursor:pointer;
+    transition:all .25s;
+    text-shadow:0 0 6px var(--green);
+    box-shadow:0 0 12px rgba(0,255,65,.1);
+  }
+  .btn-restart:hover {
+    background:rgba(0,255,65,.1);
+    box-shadow:0 0 20px rgba(0,255,65,.2);
+  }
+  .btn-restart i { font-size:1rem; }
+
+  /* HINT */
+  .hint {
+    font-size:.65rem; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--muted); display:flex; align-items:center; gap:8px;
+  }
+  .hint kbd {
+    border:1px solid var(--border2); padding:2px 7px;
+    font-family:'Fira Code', monospace; font-size:.6rem; color:var(--mid);
+  }
+
+  /* FOOTER */
+  footer {
+    border-top:1px solid var(--border); padding:18px 52px;
+    display:flex; align-items:center; justify-content:space-between;
+    font-size:.65rem; color:var(--muted);
+  }
+  footer a { color:var(--muted); text-decoration:none; }
+  footer a:hover { color:var(--green); }
+
+  @media(max-width:700px) {
+    header { padding:16px 20px; }
+    main { padding:32px 20px; gap:28px; }
+    .stats-row { gap:24px; }
+    .stat-val { font-size:2rem; }
+    .word-area { padding:24px 20px; }
+    .words { font-size:1rem; }
+    .result-wpm { font-size:4.5rem; }
+    footer { padding:16px 20px; flex-direction:column; gap:6px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="#" class="logo">type<span>test</span><span style="color:var(--green)">_</span></a>
+  <div class="header-right">
+    <div class="terminal-tag">System Online</div>
+  </div>
+</header>
+
+<main>
+
+  <!-- STATS -->
+  <div class="stats-row" id="stats-row">
+    <div class="stat-box">
+      <div class="stat-val zero" id="wpm-val">0</div>
+      <div class="stat-label"><i class="bi bi-speedometer2"></i> WPM</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="timer-wrap">
+      <svg class="timer-svg" width="90" height="90" viewBox="0 0 90 90">
+        <circle class="timer-track" cx="45" cy="45" r="40"/>
+        <circle class="timer-progress" id="timer-ring" cx="45" cy="45" r="40"/>
+      </svg>
+      <div class="timer-val" id="timer-val">—</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-box">
+      <div class="stat-val zero" id="raw-val">0</div>
+      <div class="stat-label"><i class="bi bi-keyboard"></i> RAW</div>
+    </div>
+  </div>
+
+  <!-- MODE SELECT -->
+  <div class="mode-row">
+    <span class="mode-label"><i class="bi bi-clock"></i> time</span>
+    <button class="mode-btn active" data-time="30">30s</button>
+    <button class="mode-btn" data-time="60">60s</button>
+    <button class="mode-btn" data-time="120">120s</button>
+  </div>
+
+  <!-- WORD AREA -->
+  <div class="word-area" id="word-area">
+    <div class="words" id="words"></div>
+  </div>
+
+  <!-- INPUT -->
+  <div class="input-wrap">
+    <i class="bi bi-chevron-right input-icon"></i>
+    <input
+      type="text"
+      id="type-input"
+      class="type-input"
+      placeholder="click here and start typing..."
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="off"
+      spellcheck="false"
+    />
+  </div>
+
+  <!-- HINT -->
+  <div class="hint">
+    <kbd>Tab</kbd> restart &nbsp;·&nbsp; <kbd>Esc</kbd> reset
+  </div>
+
+  <!-- RESULT -->
+  <div id="result">
+    <div class="result-title">// test complete</div>
+    <div class="result-wpm" id="res-wpm">0</div>
+    <div class="result-sub">words per minute</div>
+    <div class="result-grid">
+      <div class="result-stat">
+        <div class="result-stat-val" id="res-time">—</div>
+        <div class="result-stat-label">time</div>
+      </div>
+      <div class="result-divider"></div>
+      <div class="result-stat">
+        <div class="result-stat-val" id="res-raw">—</div>
+        <div class="result-stat-label">raw wpm</div>
+      </div>
+      <div class="result-divider"></div>
+      <div class="result-stat">
+        <div class="result-stat-val" id="res-chars">—</div>
+        <div class="result-stat-label">characters</div>
+      </div>
+    </div>
+    <button class="btn-restart" id="restart-btn">
+      <i class="bi bi-arrow-counterclockwise"></i> try again
+    </button>
+  </div>
+
+</main>
+
+<footer>
+  <div>Built by <a href="#">Zuxriddin Baxriddinov</a> — Samarkand, UZ</div>
+  <div>typetest_ v1.0</div>
+</footer>
+
+<script>
+// ── WORD BANK ────────────────────────────────────────────────────
+const WORDS = [
+  'the','be','to','of','and','a','in','that','have','it',
+  'for','not','on','with','he','as','you','do','at','this',
+  'but','his','by','from','they','we','say','her','she','or',
+  'an','will','my','one','all','would','there','their','what',
+  'so','up','out','if','about','who','get','which','go','me',
+  'when','make','can','like','time','no','just','him','know',
+  'take','people','into','year','your','good','some','could',
+  'them','see','other','than','then','now','look','only','come',
+  'its','over','think','also','back','after','use','two','how',
+  'our','work','first','well','way','even','new','want','because',
+  'any','these','give','day','most','us','great','between','need',
+  'large','often','hand','high','place','hold','turn','move','live',
+  'near','build','self','earth','father','head','stand','own','page',
+  'found','still','learn','should','america','world','life','always',
+  'those','tell','much','keep','children','feet','land','side','without',
+  'boy','once','animal','every','never','next','food','below','where',
+  'started','almost','thought','being','before','here','above','both'
+];
+
+// ── STATE ────────────────────────────────────────────────────────
+let timeLimit   = 30;
+let timeLeft    = 30;
+let timer       = null;
+let started     = false;
+let finished    = false;
+let wordList    = [];
+let charIndex   = 0;   // global char position
+let totalTyped  = 0;
+let correctChars= 0;
+let wrongChars  = 0;
+
+const CIRCUMFERENCE = 2 * Math.PI * 40; // 251.2
+
+// ── DOM ──────────────────────────────────────────────────────────
+const wordsEl   = document.getElementById('words');
+const inputEl   = document.getElementById('type-input');
+const wpmEl     = document.getElementById('wpm-val');
+const rawEl     = document.getElementById('raw-val');
+const timerVal  = document.getElementById('timer-val');
+const timerRing = document.getElementById('timer-ring');
+const resultEl  = document.getElementById('result');
+const statsRow  = document.getElementById('stats-row');
+const wordArea  = document.getElementById('word-area');
+
+// ── INIT ─────────────────────────────────────────────────────────
+function generateWords(n = 80) {
+  wordList = [];
+  for (let i = 0; i < n; i++) {
+    wordList.push(WORDS[Math.floor(Math.random() * WORDS.length)]);
+  }
+}
+
+function buildDisplay() {
+  wordsEl.innerHTML = '';
+  wordList.forEach((word, wi) => {
+    const wSpan = document.createElement('span');
+    wSpan.className = 'word';
+    wSpan.dataset.wi = wi;
+    [...word].forEach((ch, ci) => {
+      const cSpan = document.createElement('span');
+      cSpan.className = 'char';
+      cSpan.dataset.wi = wi;
+      cSpan.dataset.ci = ci;
+      cSpan.textContent = ch;
+      wSpan.appendChild(cSpan);
+    });
+    wordsEl.appendChild(wSpan);
+    // space char (not rendered but counted)
+    if (wi < wordList.length - 1) {
+      const sp = document.createElement('span');
+      sp.className = 'char space-char';
+      sp.dataset.wi = wi;
+      sp.dataset.ci = word.length;
+      sp.textContent = ' ';
+      sp.style.display = 'none';
+      wSpan.appendChild(sp);
+    }
+  });
+  // mark first char as current
+  setCurrent(0, 0);
+}
+
+function allChars() {
+  return wordsEl.querySelectorAll('.char:not(.space-char)');
+}
+function getChar(wi, ci) {
+  return wordsEl.querySelector(`.char[data-wi="${wi}"][data-ci="${ci}"]`);
+}
+
+// flat char index -> {wi, ci}
+function flatToPos(flat) {
+  let idx = 0;
+  for (let wi = 0; wi < wordList.length; wi++) {
+    const len = wordList[wi].length + (wi < wordList.length-1 ? 1 : 0); // +1 for space
+    if (flat < idx + len) return { wi, ci: flat - idx };
+    idx += len;
+  }
+  return null;
+}
+
+function setCurrent(wi, ci) {
+  wordsEl.querySelectorAll('.char.current').forEach(c => c.classList.remove('current'));
+  const c = getChar(wi, ci);
+  if (c) c.classList.add('current');
+}
+
+function reset() {
+  clearInterval(timer);
+  started   = false;
+  finished  = false;
+  timeLeft  = timeLimit;
+  totalTyped= 0;
+  correctChars = 0;
+  wrongChars   = 0;
+  charIndex    = 0;
+
+  wpmEl.textContent = '0'; wpmEl.classList.add('zero');
+  rawEl.textContent = '0'; rawEl.classList.add('zero');
+  timerVal.textContent = '—';
+  timerRing.style.strokeDashoffset = '0';
+  timerRing.style.stroke = 'var(--green)';
+
+  resultEl.classList.remove('show');
+  wordArea.style.display = '';
+  inputEl.style.display  = '';
+  document.querySelector('.input-wrap').style.display = '';
+  document.querySelector('.mode-row').style.display   = '';
+  document.querySelector('.hint').style.display       = '';
+  statsRow.style.display = '';
+
+  inputEl.value   = '';
+  inputEl.disabled= false;
+
+  generateWords();
+  buildDisplay();
+  wordsEl.classList.remove('blurred');
+  inputEl.focus();
+}
+
+// ── TIMER ────────────────────────────────────────────────────────
+function startTimer() {
+  timerVal.textContent = timeLeft;
+  updateRing();
+  timer = setInterval(() => {
+    timeLeft--;
+    timerVal.textContent = timeLeft;
+    updateRing();
+
+    // update live WPM
+    const elapsed = (timeLimit - timeLeft) / 60;
+    if (elapsed > 0) {
+      const wpm = Math.round((correctChars / 5) / elapsed);
+      const raw = Math.round((totalTyped / 5) / elapsed);
+      wpmEl.textContent = wpm;
+      rawEl.textContent = raw;
+      wpmEl.classList.remove('zero');
+      rawEl.classList.remove('zero');
+    }
+
+    // colour ring red when low
+    if (timeLeft <= 10) timerRing.style.stroke = '#ff3c3c';
+    else if (timeLeft <= 20) timerRing.style.stroke = '#ffaa00';
+
+    if (timeLeft <= 0) endTest();
+  }, 1000);
+}
+
+function updateRing() {
+  const pct    = timeLeft / timeLimit;
+  const offset = CIRCUMFERENCE * (1 - pct);
+  timerRing.style.strokeDashoffset = offset;
+}
+
+// ── END TEST ─────────────────────────────────────────────────────
+function endTest() {
+  clearInterval(timer);
+  finished = true;
+  inputEl.disabled = true;
+  wordsEl.classList.add('blurred');
+
+  const elapsed = timeLimit / 60;
+  const wpm = Math.round((correctChars / 5) / elapsed);
+  const raw = Math.round((totalTyped / 5) / elapsed);
+
+  document.getElementById('res-wpm').textContent   = wpm;
+  document.getElementById('res-raw').textContent   = raw + ' wpm';
+  document.getElementById('res-time').textContent  = timeLimit + 's';
+  document.getElementById('res-chars').textContent = correctChars + '/' + totalTyped;
+
+  resultEl.classList.add('show');
+  wordArea.style.display = 'none';
+  document.querySelector('.input-wrap').style.display = 'none';
+  document.querySelector('.hint').style.display       = 'none';
+}
+
+// ── INPUT HANDLER ────────────────────────────────────────────────
+inputEl.addEventListener('input', () => {
+  if (finished) return;
+
+  const val = inputEl.value;
+
+  if (!started && val.length > 0) {
+    started = true;
+    startTimer();
+  }
+
+  // Build full expected string
+  const fullText = wordList.join(' ');
+  totalTyped = val.length;
+
+  // Re-render all chars
+  let flatIdx = 0;
+  for (let wi = 0; wi < wordList.length; wi++) {
+    const word = wordList[wi];
+    for (let ci = 0; ci < word.length; ci++) {
+      const ch = getChar(wi, ci);
+      if (!ch) continue;
+      ch.classList.remove('correct','wrong','current');
+      if (flatIdx < val.length) {
+        ch.classList.add(val[flatIdx] === fullText[flatIdx] ? 'correct' : 'wrong');
+      }
+      flatIdx++;
+    }
+    // space
+    if (wi < wordList.length - 1) {
+      flatIdx++; // account for space
+    }
+  }
+
+  // count correct
+  correctChars = 0;
+  for (let i = 0; i < val.length && i < fullText.length; i++) {
+    if (val[i] === fullText[i]) correctChars++;
+  }
+
+  // set cursor on next char
+  const nextFlat = val.length;
+  if (nextFlat < fullText.length) {
+    // find wi/ci for nextFlat
+    let idx = 0;
+    outer: for (let wi = 0; wi < wordList.length; wi++) {
+      const word = wordList[wi];
+      for (let ci = 0; ci < word.length; ci++) {
+        if (idx === nextFlat) { setCurrent(wi, ci); break outer; }
+        idx++;
+      }
+      idx++; // space
+    }
+  } else {
+    wordsEl.querySelectorAll('.char.current').forEach(c => c.classList.remove('current'));
+  }
+
+  // scroll words to keep current visible
+  const cur = wordsEl.querySelector('.char.current');
+  if (cur) {
+    const areaTop  = wordsEl.getBoundingClientRect().top;
+    const charTop  = cur.getBoundingClientRect().top;
+    if (charTop - areaTop > 100) {
+      wordsEl.parentElement.scrollTop += charTop - areaTop - 60;
+    }
+  }
+});
+
+// prevent space at start
+inputEl.addEventListener('keydown', e => {
+  if (e.key === ' ' && inputEl.value.length === 0) e.preventDefault();
+});
+
+// ── KEYBOARD SHORTCUTS ───────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'Tab')   { e.preventDefault(); reset(); }
+  if (e.key === 'Escape'){ e.preventDefault(); reset(); }
+});
+
+// ── MODE BUTTONS ─────────────────────────────────────────────────
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    timeLimit = parseInt(btn.dataset.time);
+    reset();
+  });
+});
+
+// ── RESTART ──────────────────────────────────────────────────────
+document.getElementById('restart-btn').addEventListener('click', reset);
+
+// ── START ────────────────────────────────────────────────────────
+reset();
+</script>
+</body>
+</html>
